@@ -1,90 +1,966 @@
-diff --git a/src/components/lofi/Navigation.tsx b/src/components/lofi/Navigation.tsx
-index fa353f6..4058680 100644
---- a/src/components/lofi/Navigation.tsx
-+++ b/src/components/lofi/Navigation.tsx
-@@ -1,16 +1,9 @@
- import React from 'react';
--import { Link } from 'react-router-dom';
- import { useLofiStore } from '../../store/lofiStore';
+diff --git a/app/tests/verify.spec.ts b/app/tests/verify.spec.ts
+new file mode 100644
+index 0000000..26619ed
+--- /dev/null
++++ b/app/tests/verify.spec.ts
+@@ -0,0 +1,70 @@
++import { test, expect } from '@playwright/test';
++
++test('WealthForecaster Verification', async ({ page }) => {
++  // Navigate to root
++  await page.goto('http://localhost:5173/');
++
++  // Wait for load
++  await expect(page.locator('h1')).toContainText('WealthForecaster');
++
++  // Locate inputs
++  // The sliders are in order: Capital, Contribution, Yield.
++  // Timeline is in a separate container (VisualizationStage), likely the 4th input[type=range].
++  
++  const ranges = page.locator('input[type="range"]');
++  const capitalSlider = ranges.nth(0);
++  const contributionSlider = ranges.nth(1);
++  const yieldSlider = ranges.nth(2);
++  // The timeline slider is the last one
++  const timelineSlider = ranges.last();
++
++  // Set values using evaluate to trigger React state updates
++  await capitalSlider.evaluate((el: HTMLInputElement) => {
++      el.value = '10000';
++      el.dispatchEvent(new Event('input', { bubbles: true }));
++      el.dispatchEvent(new Event('change', { bubbles: true }));
++  });
++  // Wait for React to process
++  await page.waitForTimeout(100);
++
++  await contributionSlider.evaluate((el: HTMLInputElement) => {
++      el.value = '500';
++      el.dispatchEvent(new Event('input', { bubbles: true }));
++      el.dispatchEvent(new Event('change', { bubbles: true }));
++  });
++  await page.waitForTimeout(100);
++
++  await yieldSlider.evaluate((el: HTMLInputElement) => {
++      el.value = '7';
++      el.dispatchEvent(new Event('input', { bubbles: true }));
++      el.dispatchEvent(new Event('change', { bubbles: true }));
++  });
++  await page.waitForTimeout(100);
++
++  // Set Timeline to 10 Years
++  await timelineSlider.evaluate((el: HTMLInputElement) => {
++      el.value = '10';
++      el.dispatchEvent(new Event('input', { bubbles: true }));
++      el.dispatchEvent(new Event('change', { bubbles: true }));
++  });
++  await page.waitForTimeout(500); // Allow for update
++
++  // Verify inputs visually reflected (optional but good for debugging)
++  // The display value next to slider should update.
++  // Capital
++  await expect(page.locator('text=$10,000').first()).toBeVisible();
++  // Contribution
++  await expect(page.locator('text=$500').first()).toBeVisible();
++  // Yield
++  await expect(page.locator('text=7%').first()).toBeVisible();
++  // Timeline
++  await expect(page.locator('text=10.0 Years')).toBeVisible();
++
++  // Verify Projected Wealth
++  // Expected: $106,639
++  // Allow time for RollingNumber animation
++  await expect(page.locator('text=$106,639')).toBeVisible({ timeout: 5000 });
++
++  // Take screenshot
++  await page.screenshot({ path: 'evidence.png' });
++});
+diff --git a/index.html b/index.html
+index 0f1867f..2dc60a4 100644
+--- a/index.html
++++ b/index.html
+@@ -8,6 +8,7 @@
+     <link rel="preconnect" href="https://fonts.googleapis.com" />
+     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,wght@0,400;0,500;0,700;1,400&family=Outfit:wght@400;500;600;700&family=Space+Mono:ital,wght@0,400;0,700;1,400&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet" />
++    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@400;500;600;700&display=swap" rel="stylesheet" />
+     <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet" />
+   </head>
+   <body>
+diff --git a/package-lock.json b/package-lock.json
+index 778241e..930690d 100644
+--- a/package-lock.json
++++ b/package-lock.json
+@@ -20,6 +20,7 @@
+       },
+       "devDependencies": {
+         "@eslint/js": "^9.39.1",
++        "@playwright/test": "^1.58.2",
+         "@types/node": "^24.10.1",
+         "@types/react": "^19.2.7",
+         "@types/react-dom": "^19.2.3",
+@@ -79,7 +80,6 @@
+       "integrity": "sha512-CGOfOJqWjg2qW/Mb6zNsDm+u5vFQ8DxXfbM09z69p5Z6+mE1ikP2jUXw+j42Pf1XTYED2Rni5f95npYeuwMDQA==",
+       "dev": true,
+       "license": "MIT",
+-      "peer": true,
+       "dependencies": {
+         "@babel/code-frame": "^7.29.0",
+         "@babel/generator": "^7.29.0",
+@@ -348,7 +348,6 @@
+       "resolved": "https://registry.npmjs.org/@dnd-kit/core/-/core-6.3.1.tgz",
+       "integrity": "sha512-xkGBRQQab4RLwgXxoqETICr6S5JlogafbhNsidmrkVv2YRs5MLwpjoF2qpiGjQt8S9AoxtIV603s0GIUpY5eYQ==",
+       "license": "MIT",
+-      "peer": true,
+       "dependencies": {
+         "@dnd-kit/accessibility": "^3.1.1",
+         "@dnd-kit/utilities": "^3.2.2",
+@@ -720,6 +719,22 @@
+         "url": "https://github.com/sponsors/Boshen"
+       }
+     },
++    "node_modules/@playwright/test": {
++      "version": "1.58.2",
++      "resolved": "https://registry.npmjs.org/@playwright/test/-/test-1.58.2.tgz",
++      "integrity": "sha512-akea+6bHYBBfA9uQqSYmlJXn61cTa+jbO87xVLCWbTqbWadRVmhxlXATaOjOgcBaWU4ePo0wB41KMFv3o35IXA==",
++      "dev": true,
++      "license": "Apache-2.0",
++      "dependencies": {
++        "playwright": "1.58.2"
++      },
++      "bin": {
++        "playwright": "cli.js"
++      },
++      "engines": {
++        "node": ">=18"
++      }
++    },
+     "node_modules/@rolldown/binding-android-arm64": {
+       "version": "1.0.0-rc.5",
+       "resolved": "https://registry.npmjs.org/@rolldown/binding-android-arm64/-/binding-android-arm64-1.0.0-rc.5.tgz",
+@@ -1279,7 +1294,6 @@
+       "integrity": "sha512-oH72nZRfDv9lADUBSo104Aq7gPHpQZc4BTx38r9xf9pg5LfP6EzSyH2n7qFmmxRQXh7YlUXODcYsg6PuTDSxGg==",
+       "dev": true,
+       "license": "MIT",
+-      "peer": true,
+       "dependencies": {
+         "undici-types": "~7.16.0"
+       }
+@@ -1290,7 +1304,6 @@
+       "integrity": "sha512-ilcTH/UniCkMdtexkoCN0bI7pMcJDvmQFPvuPvmEaYA/NSfFTAgdUSLAoVjaRJm7+6PvcM+q1zYOwS4wTYMF9w==",
+       "devOptional": true,
+       "license": "MIT",
+-      "peer": true,
+       "dependencies": {
+         "csstype": "^3.2.2"
+       }
+@@ -1350,7 +1363,6 @@
+       "integrity": "sha512-IgSWvLobTDOjnaxAfDTIHaECbkNlAlKv2j5SjpB2v7QHKv1FIfjwMy8FsDbVfDX/KjmCmYICcw7uGaXLhtsLNg==",
+       "dev": true,
+       "license": "MIT",
+-      "peer": true,
+       "dependencies": {
+         "@typescript-eslint/scope-manager": "8.56.0",
+         "@typescript-eslint/types": "8.56.0",
+@@ -1615,7 +1627,6 @@
+       "integrity": "sha512-UVJyE9MttOsBQIDKw1skb9nAwQuR5wuGD3+82K6JgJlm/Y+KI92oNsMNGZCYdDsVtRHSak0pcV5Dno5+4jh9sw==",
+       "dev": true,
+       "license": "MIT",
+-      "peer": true,
+       "bin": {
+         "acorn": "bin/acorn"
+       },
+@@ -1761,7 +1772,6 @@
+         }
+       ],
+       "license": "MIT",
+-      "peer": true,
+       "dependencies": {
+         "baseline-browser-mapping": "^2.9.0",
+         "caniuse-lite": "^1.0.30001759",
+@@ -1976,7 +1986,6 @@
+       "integrity": "sha512-LEyamqS7W5HB3ujJyvi0HQK/dtVINZvd5mAAp9eT5S/ujByGjiZLCzPcHVzuXbpJDJF/cxwHlfceVUDZ2lnSTw==",
+       "dev": true,
+       "license": "MIT",
+-      "peer": true,
+       "dependencies": {
+         "@eslint-community/eslint-utils": "^4.8.0",
+         "@eslint-community/regexpp": "^4.12.1",
+@@ -2948,7 +2957,6 @@
+       "integrity": "sha512-5gTmgEY/sqK6gFXLIsQNH19lWb4ebPDLA4SdLP7dsWkIXHWlG66oPuVvXSGFPppYZz8ZDZq0dYYrbHfBCVUb1Q==",
+       "dev": true,
+       "license": "MIT",
+-      "peer": true,
+       "engines": {
+         "node": ">=12"
+       },
+@@ -2956,6 +2964,53 @@
+         "url": "https://github.com/sponsors/jonschlinkert"
+       }
+     },
++    "node_modules/playwright": {
++      "version": "1.58.2",
++      "resolved": "https://registry.npmjs.org/playwright/-/playwright-1.58.2.tgz",
++      "integrity": "sha512-vA30H8Nvkq/cPBnNw4Q8TWz1EJyqgpuinBcHET0YVJVFldr8JDNiU9LaWAE1KqSkRYazuaBhTpB5ZzShOezQ6A==",
++      "dev": true,
++      "license": "Apache-2.0",
++      "dependencies": {
++        "playwright-core": "1.58.2"
++      },
++      "bin": {
++        "playwright": "cli.js"
++      },
++      "engines": {
++        "node": ">=18"
++      },
++      "optionalDependencies": {
++        "fsevents": "2.3.2"
++      }
++    },
++    "node_modules/playwright-core": {
++      "version": "1.58.2",
++      "resolved": "https://registry.npmjs.org/playwright-core/-/playwright-core-1.58.2.tgz",
++      "integrity": "sha512-yZkEtftgwS8CsfYo7nm0KE8jsvm6i/PTgVtB8DL726wNf6H2IMsDuxCpJj59KDaxCtSnrWan2AeDqM7JBaultg==",
++      "dev": true,
++      "license": "Apache-2.0",
++      "bin": {
++        "playwright-core": "cli.js"
++      },
++      "engines": {
++        "node": ">=18"
++      }
++    },
++    "node_modules/playwright/node_modules/fsevents": {
++      "version": "2.3.2",
++      "resolved": "https://registry.npmjs.org/fsevents/-/fsevents-2.3.2.tgz",
++      "integrity": "sha512-xiqMQR4xAeHTuB9uWm+fFRcIOgKBMiOBP+eXiyT7jsgVCq1bkVygt00oASowB7EdtpOHaaPgKt812P9ab+DDKA==",
++      "dev": true,
++      "hasInstallScript": true,
++      "license": "MIT",
++      "optional": true,
++      "os": [
++        "darwin"
++      ],
++      "engines": {
++        "node": "^8.16.0 || ^10.6.0 || >=11.0.0"
++      }
++    },
+     "node_modules/postcss": {
+       "version": "8.5.6",
+       "resolved": "https://registry.npmjs.org/postcss/-/postcss-8.5.6.tgz",
+@@ -2975,7 +3030,6 @@
+         }
+       ],
+       "license": "MIT",
+-      "peer": true,
+       "dependencies": {
+         "nanoid": "^3.3.11",
+         "picocolors": "^1.1.1",
+@@ -3017,7 +3071,6 @@
+       "resolved": "https://registry.npmjs.org/react/-/react-19.2.4.tgz",
+       "integrity": "sha512-9nfp2hYpCwOjAN+8TZFGhtWEwgvWHXqESH8qT89AT/lWklpLON22Lc8pEtnpsZz7VmawabSU0gCjnj8aC0euHQ==",
+       "license": "MIT",
+-      "peer": true,
+       "engines": {
+         "node": ">=0.10.0"
+       }
+@@ -3027,7 +3080,6 @@
+       "resolved": "https://registry.npmjs.org/react-dom/-/react-dom-19.2.4.tgz",
+       "integrity": "sha512-AXJdLo8kgMbimY95O2aKQqsz2iWi9jMgKJhRBAxECE4IFxfcazB2LmzloIoibJI3C12IlY20+KFaLv+71bUJeQ==",
+       "license": "MIT",
+-      "peer": true,
+       "dependencies": {
+         "scheduler": "^0.27.0"
+       },
+@@ -3286,7 +3338,6 @@
+       "integrity": "sha512-jl1vZzPDinLr9eUt3J/t7V6FgNEw9QjvBPdysz9KfQDD41fQrC2Y4vKQdiaUpFT4bXlb1RHhLpp8wtm6M5TgSw==",
+       "dev": true,
+       "license": "Apache-2.0",
+-      "peer": true,
+       "bin": {
+         "tsc": "bin/tsc",
+         "tsserver": "bin/tsserver"
+@@ -3373,7 +3424,6 @@
+       "integrity": "sha512-RHX7IvsJlEfjyA1rS7MY0UsmF91etdLAamslHR5lfuO3W/BXRdXm2tRE64ztpSPZbKqB4wAAZ0AwtF6QzfKZLA==",
+       "dev": true,
+       "license": "MIT",
+-      "peer": true,
+       "dependencies": {
+         "@oxc-project/runtime": "0.114.0",
+         "lightningcss": "^1.31.1",
+@@ -3499,7 +3549,6 @@
+       "integrity": "sha512-rftlrkhHZOcjDwkGlnUtZZkvaPHCsDATp4pGpuOOMDaTdDDXF91wuVDJoWoPsKX/3YPQ5fHuF3STjcYyKr+Qhg==",
+       "dev": true,
+       "license": "MIT",
+-      "peer": true,
+       "funding": {
+         "url": "https://github.com/sponsors/colinhacks"
+       }
+diff --git a/package.json b/package.json
+index 9ad34b3..46fc92c 100644
+--- a/package.json
++++ b/package.json
+@@ -22,6 +22,7 @@
+   },
+   "devDependencies": {
+     "@eslint/js": "^9.39.1",
++    "@playwright/test": "^1.58.2",
+     "@types/node": "^24.10.1",
+     "@types/react": "^19.2.7",
+     "@types/react-dom": "^19.2.3",
+diff --git a/src/App.tsx b/src/App.tsx
+index c101a42..8485003 100644
+--- a/src/App.tsx
++++ b/src/App.tsx
+@@ -1,12 +1,14 @@
+ import { BrowserRouter, Routes, Route } from 'react-router-dom';
+ import LegacyApp from './LegacyApp';
+ import LofiLoom from './components/lofi/LofiLoom';
++import WealthForecaster from './components/wealth/WealthForecaster';
  
- const Navigation: React.FC = () => {
--  const timer = useLofiStore((state) => state.timer);
-+  const initialTimer = useLofiStore((state) => state.initialTimer);
-   
--  const formatTime = (seconds: number) => {
--    const m = Math.floor(seconds / 60);
--    const s = seconds % 60;
--    return `${m}:${s.toString().padStart(2, '0')}`;
--  };
--
+ function App() {
    return (
-     <nav className="fixed top-0 left-0 right-0 z-50 h-16 flex items-center justify-between px-8 bg-gradient-to-b from-black/50 to-transparent pointer-events-none">
-       <div className="flex items-center gap-3 pointer-events-auto">
-@@ -18,12 +11,9 @@ const Navigation: React.FC = () => {
-         <span className="text-amber-50 font-bold text-lg tracking-wide uppercase drop-shadow-md font-display">LofiLoom</span>
-       </div>
-       <div className="flex items-center gap-6 pointer-events-auto">
--        <Link to="/legacy" className="text-amber-100/60 hover:text-amber-50 text-sm font-medium transition-colors font-display">
--            Legacy App
--        </Link>
-         <div className="hidden md:flex items-center gap-2 text-amber-100/80 text-xs font-medium bg-amber-950/30 px-4 py-2 rounded-full border border-amber-500/20 backdrop-blur-md">
-           <span className="material-symbols-outlined text-primary text-base">timer</span>
--          <span className="font-numeric tabular-nums">{formatTime(timer)}</span>
-+          <span className="font-display">Session: <span className="font-numeric">{Math.floor(initialTimer / 60)}m</span></span>
-         </div>
-         <div className="flex items-center gap-3 cursor-pointer group">
-           <div className="size-8 rounded-full border border-amber-200/30 overflow-hidden shadow-[0_0_10px_rgba(255,160,0,0.3)]">
-diff --git a/src/index.css b/src/index.css
-index 9eec452..8ce6e47 100644
---- a/src/index.css
-+++ b/src/index.css
-@@ -9,7 +9,8 @@
-   --color-panel-bg: #0a0a12;
-   --color-panel-border: #1a1a2e;
- 
--  --font-display: "Rajdhani", sans-serif;
-+  --font-display: "DM Sans", sans-serif;
-+  --font-numeric: "Outfit", sans-serif;
-   --font-mono: "Space Mono", monospace;
- 
-   --background-image-cyber-grid: linear-gradient(rgba(0, 240, 255, 0.1) 1px, transparent 1px), linear-gradient(90deg, rgba(0, 240, 255, 0.1) 1px, transparent 1px);
-diff --git a/src/store/lofiStore.ts b/src/store/lofiStore.ts
-index ef16569..0a3e2bb 100644
---- a/src/store/lofiStore.ts
-+++ b/src/store/lofiStore.ts
-@@ -57,7 +57,7 @@ export const useLofiStore = create<LofiState>((set) => ({
-       muted: false, 
-       src: 'https://actions.google.com/sounds/v1/ambiences/coffee_shop.ogg',
-       icon: 'storefront', 
--      accentColor: 'accent-orange-400' 
-+      accentColor: 'accent-orange-300' 
-     },
-     { 
-       id: 'fire', 
-@@ -66,7 +66,7 @@ export const useLofiStore = create<LofiState>((set) => ({
-       muted: false, 
-       src: 'https://actions.google.com/sounds/v1/ambiences/fireplace.ogg',
-       icon: 'local_fire_department', 
--      accentColor: 'accent-red-400' 
-+      accentColor: 'accent-amber-500' 
-     },
-     { 
-       id: 'vinyl', 
-@@ -75,7 +75,7 @@ export const useLofiStore = create<LofiState>((set) => ({
-       muted: false, 
-       src: 'https://actions.google.com/sounds/v1/water/waves_crashing_on_rocks_1.ogg',
-       icon: 'album', 
--      accentColor: 'accent-yellow-300' 
-+      accentColor: 'accent-amber-400' 
-     },
-     { 
-       id: 'nature', 
-@@ -84,7 +84,7 @@ export const useLofiStore = create<LofiState>((set) => ({
-       muted: false, 
-       src: 'https://actions.google.com/sounds/v1/animals/birds_forest.ogg',
-       icon: 'forest', 
--      accentColor: 'accent-lime-400' 
-+      accentColor: 'accent-orange-300' 
-     },
-   ],
- 
+     <BrowserRouter>
+       <Routes>
+-        <Route path="/" element={<LofiLoom />} />
++        <Route path="/" element={<WealthForecaster />} />
++        <Route path="/lofi" element={<LofiLoom />} />
+         <Route path="/legacy" element={<LegacyApp />} />
+       </Routes>
+     </BrowserRouter>
+diff --git a/src/components/wealth/InputPanel.tsx b/src/components/wealth/InputPanel.tsx
+new file mode 100644
+index 0000000..81353b0
+--- /dev/null
++++ b/src/components/wealth/InputPanel.tsx
+@@ -0,0 +1,69 @@
++import React from 'react';
++import RangeSlider from './RangeSlider';
++
++interface InputPanelProps {
++  initialCapital: number;
++  setInitialCapital: (val: number) => void;
++  monthlyContribution: number;
++  setMonthlyContribution: (val: number) => void;
++  annualYield: number;
++  setAnnualYield: (val: number) => void;
++}
++
++const InputPanel: React.FC<InputPanelProps> = ({
++  initialCapital,
++  setInitialCapital,
++  monthlyContribution,
++  setMonthlyContribution,
++  annualYield,
++  setAnnualYield,
++}) => {
++  return (
++    <div className="flex flex-col gap-10 p-8 bg-white rounded-2xl shadow-xl border border-gray-100/50">
++      <div className="border-b border-gray-100 pb-4 mb-2">
++        <h2 className="text-2xl font-bold text-[#1A365D] font-serif tracking-tight">Financial Inputs</h2>
++        <p className="text-sm text-gray-400 mt-1 font-inter">Adjust variables to forecast growth</p>
++      </div>
++      
++      <div className="space-y-8">
++        <div className="bg-gray-50/50 p-4 rounded-xl border border-gray-100/50 hover:bg-white hover:shadow-md transition-all duration-300">
++          <RangeSlider
++            label="Initial Capital"
++            value={initialCapital}
++            min={0}
++            max={100000}
++            step={1000}
++            prefix="$"
++            onChange={setInitialCapital}
++          />
++        </div>
++
++        <div className="bg-gray-50/50 p-4 rounded-xl border border-gray-100/50 hover:bg-white hover:shadow-md transition-all duration-300">
++          <RangeSlider
++            label="Monthly Contribution"
++            value={monthlyContribution}
++            min={0}
++            max={5000}
++            step={50}
++            prefix="$"
++            onChange={setMonthlyContribution}
++          />
++        </div>
++
++        <div className="bg-gray-50/50 p-4 rounded-xl border border-gray-100/50 hover:bg-white hover:shadow-md transition-all duration-300">
++          <RangeSlider
++            label="Expected Annual Yield"
++            value={annualYield}
++            min={0}
++            max={15}
++            step={0.1}
++            suffix="%"
++            onChange={setAnnualYield}
++          />
++        </div>
++      </div>
++    </div>
++  );
++};
++
++export default InputPanel;
+diff --git a/src/components/wealth/LineGraph.tsx b/src/components/wealth/LineGraph.tsx
+new file mode 100644
+index 0000000..1286ee6
+--- /dev/null
++++ b/src/components/wealth/LineGraph.tsx
+@@ -0,0 +1,106 @@
++import React, { useMemo } from 'react';
++import type { ProjectionDataPoint } from '../../hooks/useWealthProjection';
++
++interface LineGraphProps {
++  data: ProjectionDataPoint[];
++  years: number; // current scrubber position (0-50)
++}
++
++const LineGraph: React.FC<LineGraphProps> = ({ data, years }) => {
++  const width = 1000;
++  const height = 500;
++  const padding = 40;
++
++  const maxVal = useMemo(() => {
++      const max = Math.max(...data.map(d => d.value));
++      return max > 0 ? max : 10000; // avoid div by zero
++  }, [data]);
++  const maxYear = 50;
++
++  // Coordinate transform
++  const getX = (year: number) => (year / maxYear) * (width - 2 * padding) + padding;
++  const getY = (val: number) => height - padding - (val / maxVal) * (height - 2 * padding);
++
++  // SVG Path construction
++  const pathData = useMemo(() => {
++    return data.map((d, i) => {
++        // Optimization: Reduce points for performance if needed, but 600 points is fine for SVG
++        // Actually, let's just render all.
++        return `${i === 0 ? 'M' : 'L'} ${getX(d.year)} ${getY(d.value)}`;
++    }).join(' ');
++  }, [data, maxVal]);
++
++  // Interpolate current point position
++  const currentX = getX(years);
++  
++  const targetMonth = years * 12;
++  const lowerIndex = Math.min(data.length - 1, Math.floor(targetMonth));
++  const upperIndex = Math.min(data.length - 1, Math.ceil(targetMonth));
++  const lower = data[lowerIndex];
++  const upper = data[upperIndex];
++  
++  // Interpolation
++  const fraction = targetMonth - lowerIndex;
++  const currentVal = lower.value + (upper.value - lower.value) * fraction;
++  const currentY = getY(currentVal);
++
++  return (
++    <div className="w-full aspect-[2/1] bg-white rounded-xl shadow-inner border border-gray-100/50 p-4">
++      <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-full overflow-visible">
++         {/* Area Gradient Definition */}
++         <defs>
++           <linearGradient id="areaGradient" x1="0" y1="0" x2="0" y2="1">
++             <stop offset="0%" stopColor="#1A365D" stopOpacity="0.1" />
++             <stop offset="100%" stopColor="#1A365D" stopOpacity="0" />
++           </linearGradient>
++           <filter id="glow" x="-20%" y="-20%" width="140%" height="140%">
++                <feGaussianBlur stdDeviation="3" result="blur" />
++                <feComposite in="SourceGraphic" in2="blur" operator="over" />
++           </filter>
++         </defs>
++         
++         {/* Filled Area under the curve */}
++         <path 
++           d={`${pathData} L ${getX(maxYear)} ${height - padding} L ${padding} ${height - padding} Z`} 
++           fill="url(#areaGradient)" 
++           className="transition-all duration-300 ease-out"
++         />
++
++         {/* The main Line */}
++         <path 
++           d={pathData} 
++           fill="none" 
++           stroke="#1A365D" 
++           strokeWidth="3" 
++           strokeLinecap="round"
++           strokeLinejoin="round"
++           className="transition-all duration-300 ease-out" 
++         />
++
++         {/* Vertical Scrubber Line Indicator on Graph */}
++         <line 
++           x1={currentX} y1={padding} 
++           x2={currentX} y2={height - padding} 
++           stroke="#1A365D" 
++           strokeWidth="1" 
++           strokeDasharray="4 4"
++           opacity="0.3"
++         />
++
++         {/* Current Value Point */}
++         <circle 
++           cx={currentX} 
++           cy={currentY} 
++           r="6" 
++           fill="#1A365D" 
++           stroke="white" 
++           strokeWidth="2" 
++           className="transition-all duration-75 ease-linear shadow-lg" 
++           style={{ filter: 'url(#glow)' }}
++         />
++      </svg>
++    </div>
++  );
++};
++
++export default LineGraph;
+diff --git a/src/components/wealth/RangeSlider.tsx b/src/components/wealth/RangeSlider.tsx
+new file mode 100644
+index 0000000..5fa6997
+--- /dev/null
++++ b/src/components/wealth/RangeSlider.tsx
+@@ -0,0 +1,65 @@
++import React from 'react';
++
++interface RangeSliderProps {
++  label: string;
++  value: number;
++  min: number;
++  max: number;
++  step?: number;
++  prefix?: string;
++  suffix?: string;
++  onChange: (value: number) => void;
++}
++
++const RangeSlider: React.FC<RangeSliderProps> = ({
++  label,
++  value,
++  min,
++  max,
++  step = 1,
++  prefix = '',
++  suffix = '',
++  onChange,
++}) => {
++  const percentage = Math.min(100, Math.max(0, ((value - min) / (max - min)) * 100));
++
++  return (
++    <div className="flex flex-col gap-3 w-full group">
++      <div className="flex justify-between items-end font-inter">
++        <label className="text-sm font-semibold text-gray-500 uppercase tracking-wide">{label}</label>
++        <div className="text-xl font-bold font-serif text-[#1A365D] bg-white px-2 py-1 rounded shadow-sm border border-gray-100">
++           {prefix}{value.toLocaleString()}{suffix}
++        </div>
++      </div>
++      <div className="relative w-full h-8 flex items-center select-none">
++        {/* Track Background */}
++        <div className="absolute w-full h-2 bg-[#EBF4FF] rounded-full overflow-hidden">
++             {/* Filled Track */}
++             <div 
++               className="h-full bg-[#1A365D] transition-all duration-75 ease-out" 
++               style={{ width: `${percentage}%` }}
++             />
++        </div>
++        
++        {/* Native Input Range (Invisible but interactive) */}
++        <input
++          type="range"
++          min={min}
++          max={max}
++          step={step}
++          value={value}
++          onChange={(e) => onChange(parseFloat(e.target.value))}
++          className="absolute w-full h-full opacity-0 cursor-ew-resize z-20"
++        />
++
++        {/* Custom Thumb */}
++        <div 
++            className="absolute h-6 w-6 bg-white border-[3px] border-[#1A365D] rounded-full shadow-lg pointer-events-none z-10 transform -translate-x-1/2 transition-transform duration-150 ease-out group-hover:scale-110"
++            style={{ left: `${percentage}%` }}
++        />
++      </div>
++    </div>
++  );
++};
++
++export default RangeSlider;
+diff --git a/src/components/wealth/RollingNumber.tsx b/src/components/wealth/RollingNumber.tsx
+new file mode 100644
+index 0000000..a23d6b3
+--- /dev/null
++++ b/src/components/wealth/RollingNumber.tsx
+@@ -0,0 +1,52 @@
++import React, { useEffect, useState, useRef } from 'react';
++
++interface RollingNumberProps {
++  value: number;
++  duration?: number;
++  format?: (val: number) => string;
++  className?: string;
++}
++
++const RollingNumber: React.FC<RollingNumberProps> = ({ 
++  value, 
++  duration = 500, 
++  format,
++  className 
++}) => {
++  const [displayValue, setDisplayValue] = useState(value);
++  const startValueRef = useRef(value);
++  const startTimeRef = useRef<number | null>(null);
++  const rafRef = useRef<number | null>(null);
++
++  useEffect(() => {
++    startValueRef.current = displayValue;
++    startTimeRef.current = null;
++    
++    const animate = (time: number) => {
++      if (startTimeRef.current === null) startTimeRef.current = time;
++      const progress = Math.min((time - startTimeRef.current) / duration, 1);
++      
++      // Easing: easeOutExpo for "rolling" feel
++      const ease = progress === 1 ? 1 : 1 - Math.pow(2, -10 * progress);
++      
++      const nextValue = startValueRef.current + (value - startValueRef.current) * ease;
++      setDisplayValue(nextValue);
++
++      if (progress < 1) {
++        rafRef.current = requestAnimationFrame(animate);
++      }
++    };
++
++    rafRef.current = requestAnimationFrame(animate);
++
++    return () => {
++      if (rafRef.current) cancelAnimationFrame(rafRef.current);
++    };
++  }, [value, duration]);
++
++  const formatted = format ? format(displayValue) : Math.round(displayValue).toLocaleString();
++
++  return <span className={`tabular-nums ${className}`}>{formatted}</span>;
++};
++
++export default RollingNumber;
+diff --git a/src/components/wealth/TimelineScrubber.tsx b/src/components/wealth/TimelineScrubber.tsx
+new file mode 100644
+index 0000000..7f25738
+--- /dev/null
++++ b/src/components/wealth/TimelineScrubber.tsx
+@@ -0,0 +1,71 @@
++import React from 'react';
++
++interface TimelineScrubberProps {
++  years: number;
++  maxYears?: number;
++  onChange: (years: number) => void;
++}
++
++const TimelineScrubber: React.FC<TimelineScrubberProps> = ({
++  years,
++  maxYears = 50,
++  onChange,
++}) => {
++  const percentage = (years / maxYears) * 100;
++
++  return (
++    <div className="w-full pt-8 pb-4 relative select-none">
++       <div className="relative w-full h-12 flex items-center">
++           {/* Timeline Axis Line */}
++           <div className="absolute w-full h-1 bg-gray-200 rounded-full" />
++           
++           {/* Active Track */}
++           <div 
++             className="absolute left-0 h-1 bg-[#1A365D] rounded-full" 
++             style={{ width: `${percentage}%` }} 
++           />
++
++           {/* Ticks */}
++           <div className="absolute w-full h-full pointer-events-none">
++              {[0, 10, 20, 30, 40, 50].map(y => {
++                  const left = (y / maxYears) * 100;
++                  return (
++                      <div 
++                        key={y} 
++                        className="absolute top-1/2 transform -translate-y-1/2 flex flex-col items-center"
++                        style={{ left: `${left}%` }}
++                      >
++                          <div className="w-0.5 h-3 bg-gray-300 mt-1" />
++                          <span className="text-xs text-gray-400 font-inter mt-2 absolute top-4 transform -translate-x-1/2">{y}y</span>
++                      </div>
++                  );
++              })}
++           </div>
++
++           {/* Interaction Layer */}
++           <input 
++             type="range" 
++             min="0" 
++             max={maxYears} 
++             step="0.1" 
++             value={years} 
++             onChange={(e) => onChange(parseFloat(e.target.value))}
++             className="absolute w-full h-full opacity-0 cursor-ew-resize z-20"
++           />
++
++           {/* Visual Handle */}
++           <div 
++             className="absolute h-5 w-5 bg-[#1A365D] border-2 border-white rounded-full shadow-lg z-10 pointer-events-none transform -translate-x-1/2 transition-transform duration-75"
++             style={{ left: `${percentage}%` }}
++           >
++             {/* Tooltip */}
++             <div className="absolute -top-10 left-1/2 transform -translate-x-1/2 bg-[#1A365D] text-white text-xs font-bold px-2 py-1 rounded shadow-sm whitespace-nowrap font-inter">
++                Year {Math.floor(years)}
++             </div>
++           </div>
++       </div>
++    </div>
++  );
++};
++
++export default TimelineScrubber;
+diff --git a/src/components/wealth/VisualizationStage.tsx b/src/components/wealth/VisualizationStage.tsx
+new file mode 100644
+index 0000000..64aa122
+--- /dev/null
++++ b/src/components/wealth/VisualizationStage.tsx
+@@ -0,0 +1,58 @@
++import React from 'react';
++import LineGraph from './LineGraph';
++import TimelineScrubber from './TimelineScrubber';
++import RollingNumber from './RollingNumber';
++import type { ProjectionDataPoint } from '../../hooks/useWealthProjection';
++
++interface VisualizationStageProps {
++  data: ProjectionDataPoint[];
++  years: number;
++  currentValue: number;
++  setYears: (val: number) => void;
++}
++
++const VisualizationStage: React.FC<VisualizationStageProps> = ({
++  data,
++  years,
++  currentValue,
++  setYears,
++}) => {
++  // Format currency for display
++  const formatCurrency = (val: number) => {
++    return new Intl.NumberFormat('en-US', {
++      style: 'currency',
++      currency: 'USD',
++      maximumFractionDigits: 0,
++    }).format(val);
++  };
++
++  return (
++    <div className="flex flex-col h-full bg-white rounded-3xl p-8 lg:p-12 shadow-2xl border border-gray-100/50 relative overflow-hidden transition-all duration-500">
++      {/* Background Decor */}
++      <div className="absolute top-0 right-0 w-96 h-96 bg-[#EBF4FF] rounded-full filter blur-[100px] opacity-40 -mr-20 -mt-20 pointer-events-none animate-pulse" />
++      
++      <div className="mb-10 flex flex-col md:flex-row justify-between items-start md:items-end relative z-10 gap-6">
++        <div>
++           <h3 className="text-xs font-bold text-gray-400 uppercase tracking-[0.2em] mb-3 font-inter">Projected Wealth</h3>
++           <div className="text-5xl lg:text-7xl font-bold text-[#1A365D] font-serif tracking-tight leading-none drop-shadow-sm">
++             <RollingNumber value={currentValue} format={formatCurrency} duration={800} />
++           </div>
++        </div>
++        <div className="text-right">
++           <div className="text-xs font-bold text-gray-400 uppercase tracking-[0.2em] mb-2 font-inter">Timeline</div>
++           <div className="text-3xl font-bold text-[#1A365D] font-serif">{years.toFixed(1)} <span className="text-lg font-medium text-gray-400">Years</span></div>
++        </div>
++      </div>
++
++      <div className="flex-grow w-full relative z-10 min-h-[300px]">
++        <LineGraph data={data} years={years} />
++      </div>
++
++      <div className="mt-10 relative z-10">
++        <TimelineScrubber years={years} onChange={setYears} maxYears={50} />
++      </div>
++    </div>
++  );
++};
++
++export default VisualizationStage;
+diff --git a/src/components/wealth/WealthForecaster.tsx b/src/components/wealth/WealthForecaster.tsx
+new file mode 100644
+index 0000000..56d93cd
+--- /dev/null
++++ b/src/components/wealth/WealthForecaster.tsx
+@@ -0,0 +1,53 @@
++import React from 'react';
++import InputPanel from './InputPanel';
++import VisualizationStage from './VisualizationStage';
++import { useWealthProjection } from '../../hooks/useWealthProjection';
++
++const WealthForecaster: React.FC = () => {
++  const {
++    initialCapital, setInitialCapital,
++    monthlyContribution, setMonthlyContribution,
++    annualYield, setAnnualYield,
++    years, setYears,
++    projection,
++    currentProjectedValue
++  } = useWealthProjection();
++
++  return (
++    <div className="min-h-screen bg-gray-50 flex flex-col items-center justify-center p-4 lg:p-12 font-sans">
++      <div className="w-full max-w-7xl grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12">
++        {/* Header / Title */}
++        <div className="col-span-1 lg:col-span-12 mb-4 text-center lg:text-left">
++          <h1 className="text-4xl lg:text-5xl font-bold text-[#1A365D] font-serif tracking-tight mb-2">WealthForecaster</h1>
++          <p className="text-gray-500 font-inter text-lg max-w-2xl">
++            Interactive financial planning dashboard. Adjust your parameters to visualize future growth.
++          </p>
++        </div>
++
++        {/* Input Panel (Left) */}
++        <div className="col-span-1 lg:col-span-4 h-full">
++          <InputPanel
++            initialCapital={initialCapital}
++            setInitialCapital={setInitialCapital}
++            monthlyContribution={monthlyContribution}
++            setMonthlyContribution={setMonthlyContribution}
++            annualYield={annualYield}
++            setAnnualYield={setAnnualYield}
++          />
++        </div>
++
++        {/* Visualization Stage (Right/Main) */}
++        <div className="col-span-1 lg:col-span-8 h-full min-h-[600px]">
++          <VisualizationStage
++            data={projection}
++            years={years}
++            currentValue={currentProjectedValue}
++            setYears={setYears}
++          />
++        </div>
++      </div>
++    </div>
++  );
++};
++
++export default WealthForecaster;
+diff --git a/src/hooks/useWealthProjection.ts b/src/hooks/useWealthProjection.ts
+new file mode 100644
+index 0000000..3026a15
+--- /dev/null
++++ b/src/hooks/useWealthProjection.ts
+@@ -0,0 +1,104 @@
++import { useState, useEffect, useMemo } from 'react';
++import { useSearchParams } from 'react-router-dom';
++
++export interface ProjectionDataPoint {
++  month: number;
++  year: number;
++  value: number;
++}
++
++export const useWealthProjection = () => {
++  const [searchParams, setSearchParams] = useSearchParams();
++
++  const getParam = (key: string, def: number) => {
++      const val = searchParams.get(key);
++      return val !== null ? parseFloat(val) : def;
++  };
++
++  // Local state initialized from URL
++  const [initialCapital, setInitialCapitalState] = useState(getParam('capital', 10000));
++  const [monthlyContribution, setMonthlyContributionState] = useState(getParam('monthly', 500));
++  const [annualYield, setAnnualYieldState] = useState(getParam('yield', 7));
++  const [years, setYearsState] = useState(getParam('years', 10));
++
++  // Listen for external URL changes (e.g. back button)
++  useEffect(() => {
++    setInitialCapitalState(getParam('capital', 10000));
++    setMonthlyContributionState(getParam('monthly', 500));
++    setAnnualYieldState(getParam('yield', 7));
++    setYearsState(getParam('years', 10));
++  }, [searchParams]);
++
++  // Helper to update URL without adding to history stack (replace: true)
++  const updateParam = (key: string, value: number) => {
++      setSearchParams(prev => {
++          const newParams = new URLSearchParams(prev);
++          newParams.set(key, value.toString());
++          return newParams;
++      }, { replace: true });
++  };
++
++  const setInitialCapital = (val: number) => {
++      setInitialCapitalState(val);
++      updateParam('capital', val);
++  };
++  
++  const setMonthlyContribution = (val: number) => {
++      setMonthlyContributionState(val);
++      updateParam('monthly', val);
++  };
++
++  const setAnnualYield = (val: number) => {
++      setAnnualYieldState(val);
++      updateParam('yield', val);
++  };
++
++  const setYears = (val: number) => {
++      setYearsState(val);
++      updateParam('years', val);
++  };
++
++  // Calculate projection
++  const projection = useMemo<ProjectionDataPoint[]>(() => {
++    const data: ProjectionDataPoint[] = [];
++    const monthlyRate = annualYield / 100 / 12;
++    let currentValue = initialCapital;
++    
++    // Calculate for 50 years max
++    const maxYears = 50;
++    const totalMonths = maxYears * 12;
++
++    data.push({ month: 0, year: 0, value: initialCapital });
++
++    for (let i = 1; i <= totalMonths; i++) {
++      currentValue = currentValue * (1 + monthlyRate) + monthlyContribution;
++      data.push({ month: i, year: i / 12, value: currentValue });
++    }
++    return data;
++  }, [initialCapital, monthlyContribution, annualYield]);
++
++  // Get current projected value based on scrubber position
++  const currentProjectedValue = useMemo(() => {
++    // Linear interpolation for smoother value
++    const targetMonth = years * 12;
++    const lowerIndex = Math.floor(targetMonth);
++    const upperIndex = Math.ceil(targetMonth);
++    
++    const lower = projection[lowerIndex] || projection[projection.length - 1];
++    const upper = projection[upperIndex] || projection[projection.length - 1];
++    
++    if (lowerIndex === upperIndex) return lower.value;
++    
++    const fraction = targetMonth - lowerIndex;
++    return lower.value + (upper.value - lower.value) * fraction;
++  }, [projection, years]);
++
++  return {
++    initialCapital, setInitialCapital,
++    monthlyContribution, setMonthlyContribution,
++    annualYield, setAnnualYield,
++    years, setYears,
++    projection,
++    currentProjectedValue
++  };
++};
+diff --git a/test-results/.last-run.json b/test-results/.last-run.json
+new file mode 100644
+index 0000000..cbcc1fb
+--- /dev/null
++++ b/test-results/.last-run.json
+@@ -0,0 +1,4 @@
++{
++  "status": "passed",
++  "failedTests": []
++}
+\ No newline at end of file
