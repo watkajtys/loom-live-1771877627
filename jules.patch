@@ -1,519 +1,167 @@
 diff --git a/app/tests/verify.spec.ts b/app/tests/verify.spec.ts
-index 26619ed..1d84951 100644
+index 1d84951..2382556 100644
 --- a/app/tests/verify.spec.ts
 +++ b/app/tests/verify.spec.ts
-@@ -4,66 +4,49 @@ test('WealthForecaster Verification', async ({ page }) => {
-   // Navigate to root
-   await page.goto('http://localhost:5173/');
- 
--  // Wait for load
--  await expect(page.locator('h1')).toContainText('WealthForecaster');
-+  // Wait for load - check for Sidebar title
-+  await expect(page.locator('h2', { hasText: 'Parameters' })).toBeVisible();
- 
-   // Locate inputs
--  // The sliders are in order: Capital, Contribution, Yield.
--  // Timeline is in a separate container (VisualizationStage), likely the 4th input[type=range].
--  
-   const ranges = page.locator('input[type="range"]');
-+  // Expect 4 sliders: Capital, Contribution, Yield, Timeline
-+  await expect(ranges).toHaveCount(4);
+@@ -37,8 +37,17 @@ test('WealthForecaster Verification', async ({ page }) => {
+   // Years: 10
+   // Result should be approximately $106,639
+   
+-  // Check for the value in the Projected Wealth card
+-  await expect(page.locator('text=$106,639')).toBeVisible({ timeout: 5000 });
++  // Check for the value in the Projected Wealth Hero section
++  const projectedWealth = page.locator('text=$106,639');
++  await expect(projectedWealth).toBeVisible({ timeout: 5000 });
 +  
-   const capitalSlider = ranges.nth(0);
-   const contributionSlider = ranges.nth(1);
-   const yieldSlider = ranges.nth(2);
--  // The timeline slider is the last one
--  const timelineSlider = ranges.last();
--
--  // Set values using evaluate to trigger React state updates
--  await capitalSlider.evaluate((el: HTMLInputElement) => {
--      el.value = '10000';
--      el.dispatchEvent(new Event('input', { bubbles: true }));
--      el.dispatchEvent(new Event('change', { bubbles: true }));
--  });
--  // Wait for React to process
--  await page.waitForTimeout(100);
--
--  await contributionSlider.evaluate((el: HTMLInputElement) => {
--      el.value = '500';
--      el.dispatchEvent(new Event('input', { bubbles: true }));
--      el.dispatchEvent(new Event('change', { bubbles: true }));
--  });
--  await page.waitForTimeout(100);
--
--  await yieldSlider.evaluate((el: HTMLInputElement) => {
--      el.value = '7';
--      el.dispatchEvent(new Event('input', { bubbles: true }));
--      el.dispatchEvent(new Event('change', { bubbles: true }));
--  });
--  await page.waitForTimeout(100);
-+  const timelineSlider = ranges.nth(3);
- 
-+  // Set values
-+  // Playwright's fill ensures events are fired
-+  await capitalSlider.fill('10000');
-+  await contributionSlider.fill('500');
-+  await yieldSlider.fill('7');
-+  
-   // Set Timeline to 10 Years
--  await timelineSlider.evaluate((el: HTMLInputElement) => {
--      el.value = '10';
--      el.dispatchEvent(new Event('input', { bubbles: true }));
--      el.dispatchEvent(new Event('change', { bubbles: true }));
--  });
--  await page.waitForTimeout(500); // Allow for update
--
--  // Verify inputs visually reflected (optional but good for debugging)
--  // The display value next to slider should update.
--  // Capital
--  await expect(page.locator('text=$10,000').first()).toBeVisible();
--  // Contribution
--  await expect(page.locator('text=$500').first()).toBeVisible();
--  // Yield
--  await expect(page.locator('text=7%').first()).toBeVisible();
--  // Timeline
--  await expect(page.locator('text=10.0 Years')).toBeVisible();
-+  await timelineSlider.fill('10');
-+  
-+  // Wait for React to process and animations to finish
-+  await page.waitForTimeout(1000);
- 
--  // Verify Projected Wealth
--  // Expected: $106,639
--  // Allow time for RollingNumber animation
-+  // Verify Projected Wealth in Summary Card
-+  // Value calculation:
-+  // Capital: 10000
-+  // Monthly: 500
-+  // Yield: 7%
-+  // Years: 10
-+  // Result should be approximately $106,639
-+  
-+  // Check for the value in the Projected Wealth card
-   await expect(page.locator('text=$106,639')).toBeVisible({ timeout: 5000 });
-+  
-+  // Check Total Invested
-+  // 10000 + 500 * 12 * 10 = 10000 + 60000 = 70000
-+  await expect(page.locator('text=$70,000')).toBeVisible();
-+
-+  // Check Interest Earned
-+  // 106639 - 70000 = 36639
-+  await expect(page.locator('text=$36,639')).toBeVisible();
- 
-   // Take screenshot
-   await page.screenshot({ path: 'evidence.png' });
-diff --git a/src/components/wealth/LineGraph.tsx b/src/components/wealth/LineGraph.tsx
-index 1286ee6..78deaf5 100644
---- a/src/components/wealth/LineGraph.tsx
-+++ b/src/components/wealth/LineGraph.tsx
-@@ -1,4 +1,4 @@
--import React, { useMemo } from 'react';
-+import React, { useMemo, useState } from 'react';
++  // Verify typography classes on the Projected Wealth element (or parent)
++  // It should be inside a container with font-serif
++  // We can find the element and check its class attribute contains 'font-serif'
++  // Since we don't have a stable ID, we'll locate by text and check class
++  const wealthElement = page.locator('div', { hasText: '$106,639' }).last(); 
++  // Note: RollingNumber renders a span, wrapped in a div in MainContent
++  await expect(wealthElement).toHaveClass(/font-serif/);
+   
+   // Check Total Invested
+   // 10000 + 500 * 12 * 10 = 10000 + 60000 = 70000
+diff --git a/package-lock.json b/package-lock.json
+index a8b2788..930690d 100644
+--- a/package-lock.json
++++ b/package-lock.json
+@@ -80,7 +80,6 @@
+       "integrity": "sha512-CGOfOJqWjg2qW/Mb6zNsDm+u5vFQ8DxXfbM09z69p5Z6+mE1ikP2jUXw+j42Pf1XTYED2Rni5f95npYeuwMDQA==",
+       "dev": true,
+       "license": "MIT",
+-      "peer": true,
+       "dependencies": {
+         "@babel/code-frame": "^7.29.0",
+         "@babel/generator": "^7.29.0",
+@@ -349,7 +348,6 @@
+       "resolved": "https://registry.npmjs.org/@dnd-kit/core/-/core-6.3.1.tgz",
+       "integrity": "sha512-xkGBRQQab4RLwgXxoqETICr6S5JlogafbhNsidmrkVv2YRs5MLwpjoF2qpiGjQt8S9AoxtIV603s0GIUpY5eYQ==",
+       "license": "MIT",
+-      "peer": true,
+       "dependencies": {
+         "@dnd-kit/accessibility": "^3.1.1",
+         "@dnd-kit/utilities": "^3.2.2",
+@@ -1296,7 +1294,6 @@
+       "integrity": "sha512-oH72nZRfDv9lADUBSo104Aq7gPHpQZc4BTx38r9xf9pg5LfP6EzSyH2n7qFmmxRQXh7YlUXODcYsg6PuTDSxGg==",
+       "dev": true,
+       "license": "MIT",
+-      "peer": true,
+       "dependencies": {
+         "undici-types": "~7.16.0"
+       }
+@@ -1307,7 +1304,6 @@
+       "integrity": "sha512-ilcTH/UniCkMdtexkoCN0bI7pMcJDvmQFPvuPvmEaYA/NSfFTAgdUSLAoVjaRJm7+6PvcM+q1zYOwS4wTYMF9w==",
+       "devOptional": true,
+       "license": "MIT",
+-      "peer": true,
+       "dependencies": {
+         "csstype": "^3.2.2"
+       }
+@@ -1367,7 +1363,6 @@
+       "integrity": "sha512-IgSWvLobTDOjnaxAfDTIHaECbkNlAlKv2j5SjpB2v7QHKv1FIfjwMy8FsDbVfDX/KjmCmYICcw7uGaXLhtsLNg==",
+       "dev": true,
+       "license": "MIT",
+-      "peer": true,
+       "dependencies": {
+         "@typescript-eslint/scope-manager": "8.56.0",
+         "@typescript-eslint/types": "8.56.0",
+@@ -1632,7 +1627,6 @@
+       "integrity": "sha512-UVJyE9MttOsBQIDKw1skb9nAwQuR5wuGD3+82K6JgJlm/Y+KI92oNsMNGZCYdDsVtRHSak0pcV5Dno5+4jh9sw==",
+       "dev": true,
+       "license": "MIT",
+-      "peer": true,
+       "bin": {
+         "acorn": "bin/acorn"
+       },
+@@ -1778,7 +1772,6 @@
+         }
+       ],
+       "license": "MIT",
+-      "peer": true,
+       "dependencies": {
+         "baseline-browser-mapping": "^2.9.0",
+         "caniuse-lite": "^1.0.30001759",
+@@ -1993,7 +1986,6 @@
+       "integrity": "sha512-LEyamqS7W5HB3ujJyvi0HQK/dtVINZvd5mAAp9eT5S/ujByGjiZLCzPcHVzuXbpJDJF/cxwHlfceVUDZ2lnSTw==",
+       "dev": true,
+       "license": "MIT",
+-      "peer": true,
+       "dependencies": {
+         "@eslint-community/eslint-utils": "^4.8.0",
+         "@eslint-community/regexpp": "^4.12.1",
+@@ -2965,7 +2957,6 @@
+       "integrity": "sha512-5gTmgEY/sqK6gFXLIsQNH19lWb4ebPDLA4SdLP7dsWkIXHWlG66oPuVvXSGFPppYZz8ZDZq0dYYrbHfBCVUb1Q==",
+       "dev": true,
+       "license": "MIT",
+-      "peer": true,
+       "engines": {
+         "node": ">=12"
+       },
+@@ -3039,7 +3030,6 @@
+         }
+       ],
+       "license": "MIT",
+-      "peer": true,
+       "dependencies": {
+         "nanoid": "^3.3.11",
+         "picocolors": "^1.1.1",
+@@ -3081,7 +3071,6 @@
+       "resolved": "https://registry.npmjs.org/react/-/react-19.2.4.tgz",
+       "integrity": "sha512-9nfp2hYpCwOjAN+8TZFGhtWEwgvWHXqESH8qT89AT/lWklpLON22Lc8pEtnpsZz7VmawabSU0gCjnj8aC0euHQ==",
+       "license": "MIT",
+-      "peer": true,
+       "engines": {
+         "node": ">=0.10.0"
+       }
+@@ -3091,7 +3080,6 @@
+       "resolved": "https://registry.npmjs.org/react-dom/-/react-dom-19.2.4.tgz",
+       "integrity": "sha512-AXJdLo8kgMbimY95O2aKQqsz2iWi9jMgKJhRBAxECE4IFxfcazB2LmzloIoibJI3C12IlY20+KFaLv+71bUJeQ==",
+       "license": "MIT",
+-      "peer": true,
+       "dependencies": {
+         "scheduler": "^0.27.0"
+       },
+@@ -3350,7 +3338,6 @@
+       "integrity": "sha512-jl1vZzPDinLr9eUt3J/t7V6FgNEw9QjvBPdysz9KfQDD41fQrC2Y4vKQdiaUpFT4bXlb1RHhLpp8wtm6M5TgSw==",
+       "dev": true,
+       "license": "Apache-2.0",
+-      "peer": true,
+       "bin": {
+         "tsc": "bin/tsc",
+         "tsserver": "bin/tsserver"
+@@ -3437,7 +3424,6 @@
+       "integrity": "sha512-RHX7IvsJlEfjyA1rS7MY0UsmF91etdLAamslHR5lfuO3W/BXRdXm2tRE64ztpSPZbKqB4wAAZ0AwtF6QzfKZLA==",
+       "dev": true,
+       "license": "MIT",
+-      "peer": true,
+       "dependencies": {
+         "@oxc-project/runtime": "0.114.0",
+         "lightningcss": "^1.31.1",
+@@ -3563,7 +3549,6 @@
+       "integrity": "sha512-rftlrkhHZOcjDwkGlnUtZZkvaPHCsDATp4pGpuOOMDaTdDDXF91wuVDJoWoPsKX/3YPQ5fHuF3STjcYyKr+Qhg==",
+       "dev": true,
+       "license": "MIT",
+-      "peer": true,
+       "funding": {
+         "url": "https://github.com/sponsors/colinhacks"
+       }
+diff --git a/src/components/wealth/MainContent.tsx b/src/components/wealth/MainContent.tsx
+index 2bec15d..5732a39 100644
+--- a/src/components/wealth/MainContent.tsx
++++ b/src/components/wealth/MainContent.tsx
+@@ -3,6 +3,7 @@ import TopNav from './TopNav';
+ import SummaryCards from './SummaryCards';
+ import LineGraph from './LineGraph';
+ import TimelineScrubber from './TimelineScrubber';
++import RollingNumber from './RollingNumber';
  import type { ProjectionDataPoint } from '../../hooks/useWealthProjection';
  
- interface LineGraphProps {
-@@ -9,28 +9,25 @@ interface LineGraphProps {
- const LineGraph: React.FC<LineGraphProps> = ({ data, years }) => {
-   const width = 1000;
-   const height = 500;
--  const padding = 40;
-+  const padding = 60; // Increased padding for labels
-+
-+  const [hoverX, setHoverX] = useState<number | null>(null);
- 
-   const maxVal = useMemo(() => {
-       const max = Math.max(...data.map(d => d.value));
--      return max > 0 ? max : 10000; // avoid div by zero
-+      return max > 0 ? max : 10000;
-   }, [data]);
-   const maxYear = 50;
- 
--  // Coordinate transform
-   const getX = (year: number) => (year / maxYear) * (width - 2 * padding) + padding;
-   const getY = (val: number) => height - padding - (val / maxVal) * (height - 2 * padding);
- 
--  // SVG Path construction
-   const pathData = useMemo(() => {
-     return data.map((d, i) => {
--        // Optimization: Reduce points for performance if needed, but 600 points is fine for SVG
--        // Actually, let's just render all.
-         return `${i === 0 ? 'M' : 'L'} ${getX(d.year)} ${getY(d.value)}`;
-     }).join(' ');
-   }, [data, maxVal]);
- 
--  // Interpolate current point position
-   const currentX = getX(years);
-   
-   const targetMonth = years * 12;
-@@ -39,15 +36,84 @@ const LineGraph: React.FC<LineGraphProps> = ({ data, years }) => {
-   const lower = data[lowerIndex];
-   const upper = data[upperIndex];
-   
--  // Interpolation
-   const fraction = targetMonth - lowerIndex;
-   const currentVal = lower.value + (upper.value - lower.value) * fraction;
-   const currentY = getY(currentVal);
- 
-+  // Grid Lines
-+  const gridLines = [0, 0.25, 0.5, 0.75, 1].map(ratio => {
-+      const val = maxVal * ratio;
-+      const y = getY(val);
-+      return (
-+          <g key={ratio}>
-+              <line x1={padding} y1={y} x2={width - padding} y2={y} stroke="#e5e7eb" strokeWidth="1" />
-+              <text x={padding - 10} y={y + 5} textAnchor="end" className="text-xs fill-gray-400 font-inter">
-+                  ${(val / 1000).toFixed(0)}k
-+              </text>
-+          </g>
-+      );
-+  });
-+  
-+  // Tooltip Logic
-+  const handleMouseMove = (e: React.MouseEvent<SVGSVGElement, MouseEvent>) => {
-+      const rect = e.currentTarget.getBoundingClientRect();
-+      const x = e.clientX - rect.left;
-+      // Convert x back to year
-+      // x = (year / maxYear) * (width - 2*padding) + padding
-+      // x - padding = (year / maxYear) * (width - 2*padding)
-+      // (x - padding) / (width - 2*padding) = year / maxYear
-+      let year = ((x - padding) / (width - 2 * padding)) * maxYear;
-+      year = Math.max(0, Math.min(maxYear, year));
-+      setHoverX(year);
-+  };
-+
-+  const handleMouseLeave = () => {
-+      setHoverX(null);
-+  };
-+
-+  // Hover Point
-+  let hoverPoint = null;
-+  if (hoverX !== null) {
-+      const hoverMonth = hoverX * 12;
-+      const hLowerIndex = Math.min(data.length - 1, Math.floor(hoverMonth));
-+      const hUpperIndex = Math.min(data.length - 1, Math.ceil(hoverMonth));
-+      const hLower = data[hLowerIndex];
-+      const hUpper = data[hUpperIndex];
-+      const hFraction = hoverMonth - hLowerIndex;
-+      const hVal = hLower.value + (hUpper.value - hLower.value) * hFraction;
-+      
-+      const hX = getX(hoverX);
-+      const hY = getY(hVal);
-+      
-+      // Keep tooltip inside bounds
-+      const tooltipWidth = 120;
-+      let tooltipX = hX;
-+      if (hX < padding + tooltipWidth/2) tooltipX = padding + tooltipWidth/2;
-+      if (hX > width - padding - tooltipWidth/2) tooltipX = width - padding - tooltipWidth/2;
-+
-+      hoverPoint = (
-+          <g>
-+              <line x1={hX} y1={padding} x2={hX} y2={height - padding} stroke="#1A365D" strokeWidth="1" strokeDasharray="2 2" opacity="0.5" pointerEvents="none" />
-+              <circle cx={hX} cy={hY} r="5" fill="#1A365D" stroke="white" strokeWidth="2" pointerEvents="none" />
-+              <rect x={tooltipX - 60} y={hY - 60} width="120" height="45" rx="4" fill="#1A365D" pointerEvents="none" />
-+              <text x={tooltipX} y={hY - 40} textAnchor="middle" fill="white" fontSize="14" fontWeight="bold" pointerEvents="none" style={{ fontFamily: 'Playfair Display, serif' }}>
-+                  ${hVal.toLocaleString(undefined, { maximumFractionDigits: 0 })}
-+              </text>
-+              <text x={tooltipX} y={hY - 25} textAnchor="middle" fill="#EBF4FF" fontSize="10" pointerEvents="none" style={{ fontFamily: 'Inter, sans-serif' }}>
-+                  Year {hoverX.toFixed(1)}
-+              </text>
-+          </g>
-+      );
-+  }
-+
-   return (
--    <div className="w-full aspect-[2/1] bg-white rounded-xl shadow-inner border border-gray-100/50 p-4">
--      <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-full overflow-visible">
--         {/* Area Gradient Definition */}
-+    <div className="w-full aspect-[2/1] bg-white rounded-xl shadow-inner border border-gray-100/50 p-4 relative font-sans">
-+      <svg 
-+        viewBox={`0 0 ${width} ${height}`} 
-+        className="w-full h-full overflow-visible cursor-crosshair"
-+        onMouseMove={handleMouseMove}
-+        onMouseLeave={handleMouseLeave}
-+      >
-          <defs>
-            <linearGradient id="areaGradient" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#1A365D" stopOpacity="0.1" />
-@@ -58,15 +124,18 @@ const LineGraph: React.FC<LineGraphProps> = ({ data, years }) => {
-                 <feComposite in="SourceGraphic" in2="blur" operator="over" />
-            </filter>
-          </defs>
-+
-+         {/* Grid Lines */}
-+         {gridLines}
-          
--         {/* Filled Area under the curve */}
-+         {/* Filled Area */}
-          <path 
-            d={`${pathData} L ${getX(maxYear)} ${height - padding} L ${padding} ${height - padding} Z`} 
-            fill="url(#areaGradient)" 
--           className="transition-all duration-300 ease-out"
-+           className="transition-all duration-300 ease-out pointer-events-none"
-          />
- 
--         {/* The main Line */}
-+         {/* Main Line */}
-          <path 
-            d={pathData} 
-            fill="none" 
-@@ -74,17 +143,17 @@ const LineGraph: React.FC<LineGraphProps> = ({ data, years }) => {
-            strokeWidth="3" 
-            strokeLinecap="round"
-            strokeLinejoin="round"
--           className="transition-all duration-300 ease-out" 
-+           className="transition-all duration-300 ease-out pointer-events-none" 
-          />
- 
--         {/* Vertical Scrubber Line Indicator on Graph */}
-+         {/* Scrubber Indicator (Current Year) */}
-          <line 
-            x1={currentX} y1={padding} 
-            x2={currentX} y2={height - padding} 
-            stroke="#1A365D" 
--           strokeWidth="1" 
--           strokeDasharray="4 4"
--           opacity="0.3"
-+           strokeWidth="2" 
-+           opacity="0.8"
-+           pointerEvents="none"
-          />
- 
-          {/* Current Value Point */}
-@@ -95,10 +164,20 @@ const LineGraph: React.FC<LineGraphProps> = ({ data, years }) => {
-            fill="#1A365D" 
-            stroke="white" 
-            strokeWidth="2" 
--           className="transition-all duration-75 ease-linear shadow-lg" 
-+           className="transition-all duration-75 ease-linear shadow-lg pointer-events-none" 
-            style={{ filter: 'url(#glow)' }}
-          />
-+
-+         {/* Hover Tooltip */}
-+         {hoverPoint}
-+
-       </svg>
-+      
-+      {/* Axis Labels */}
-+      <div className="absolute bottom-2 w-full flex justify-between px-12 text-xs text-gray-400 font-inter pointer-events-none">
-+          <span>Year 0</span>
-+          <span>Year 50</span>
-+      </div>
-     </div>
-   );
- };
-diff --git a/src/components/wealth/MainContent.tsx b/src/components/wealth/MainContent.tsx
-new file mode 100644
-index 0000000..2bec15d
---- /dev/null
-+++ b/src/components/wealth/MainContent.tsx
-@@ -0,0 +1,62 @@
-+import React from 'react';
-+import TopNav from './TopNav';
-+import SummaryCards from './SummaryCards';
-+import LineGraph from './LineGraph';
-+import TimelineScrubber from './TimelineScrubber';
-+import type { ProjectionDataPoint } from '../../hooks/useWealthProjection';
-+
-+interface MainContentProps {
-+  initialCapital: number;
-+  monthlyContribution: number;
-+  years: number;
-+  setYears: (val: number) => void;
-+  projection: ProjectionDataPoint[];
-+  currentProjectedValue: number;
-+}
-+
-+const MainContent: React.FC<MainContentProps> = ({
-+  initialCapital,
-+  monthlyContribution,
-+  years,
-+  setYears,
-+  projection,
-+  currentProjectedValue,
-+}) => {
-+  return (
-+    <div className="flex-1 ml-80 bg-gray-50 min-h-screen font-sans">
-+        <TopNav />
-+        
-+        <div className="p-8 max-w-7xl mx-auto">
-+            <SummaryCards 
-+                initialCapital={initialCapital}
-+                monthlyContribution={monthlyContribution}
-+                years={years}
-+                currentProjectedValue={currentProjectedValue}
-+            />
-+
-+            <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-8">
-+                <div className="mb-6 flex justify-between items-end">
-+                    <div>
-+                        <h3 className="text-lg font-bold text-[#1A365D] font-serif">Wealth Growth Projection</h3>
-+                        <p className="text-sm text-gray-400 font-inter">Visualize your potential returns over time.</p>
-+                    </div>
-+                     <div className="text-right">
-+                        <span className="text-sm font-semibold text-gray-400 font-inter uppercase tracking-wider">Timeline</span>
-+                        <div className="text-2xl font-bold text-[#1A365D] font-serif">{years.toFixed(1)} <span className="text-sm text-gray-400 font-medium">Years</span></div>
-+                    </div>
-+                </div>
-+
-+                <div className="mb-8">
-+                    <LineGraph data={projection} years={years} />
-+                </div>
-+
-+                <div className="px-4">
-+                    <TimelineScrubber years={years} onChange={setYears} maxYears={50} />
-+                </div>
-+            </div>
-+        </div>
-+    </div>
-+  );
-+};
-+
-+export default MainContent;
-diff --git a/src/components/wealth/Sidebar.tsx b/src/components/wealth/Sidebar.tsx
-new file mode 100644
-index 0000000..d628a6f
---- /dev/null
-+++ b/src/components/wealth/Sidebar.tsx
-@@ -0,0 +1,109 @@
-+import React from 'react';
-+import RangeSlider from './RangeSlider';
-+
-+interface SidebarProps {
-+  initialCapital: number;
-+  setInitialCapital: (val: number) => void;
-+  monthlyContribution: number;
-+  setMonthlyContribution: (val: number) => void;
-+  annualYield: number;
-+  setAnnualYield: (val: number) => void;
-+}
-+
-+const Sidebar: React.FC<SidebarProps> = ({
-+  initialCapital,
-+  setInitialCapital,
-+  monthlyContribution,
-+  setMonthlyContribution,
-+  annualYield,
-+  setAnnualYield,
-+}) => {
-+  return (
-+    <div className="flex flex-col h-full bg-white border-r border-gray-100 p-6 shadow-sm w-80 fixed left-0 top-0 z-30 font-sans">
-+      <div className="mb-8 mt-4">
-+        <h2 className="text-xl font-bold text-[#1A365D] font-serif tracking-tight">Parameters</h2>
-+        <p className="text-xs text-gray-400 mt-1 font-inter">Adjust to simulate growth</p>
-+      </div>
-+      
-+      <div className="space-y-8 flex-grow overflow-y-auto">
-+        {/* Initial Capital */}
-+        <div className="space-y-2">
-+            <div className="flex items-center gap-2 mb-1">
-+                <svg className="w-5 h-5 text-[#1A365D]" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-+                </svg>
-+                <span className="text-sm font-semibold text-gray-600 font-inter">Starting Amount</span>
-+            </div>
-+            <RangeSlider
-+                label=""
-+                value={initialCapital}
-+                min={0}
-+                max={100000}
-+                step={1000}
-+                prefix="$"
-+                onChange={setInitialCapital}
-+            />
-+        </div>
-+
-+        {/* Monthly Contribution */}
-+        <div className="space-y-2">
-+            <div className="flex items-center gap-2 mb-1">
-+                <svg className="w-5 h-5 text-[#1A365D]" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
-+                </svg>
-+                 <span className="text-sm font-semibold text-gray-600 font-inter">Monthly Add</span>
-+            </div>
-+            <RangeSlider
-+                label=""
-+                value={monthlyContribution}
-+                min={0}
-+                max={5000}
-+                step={50}
-+                prefix="$"
-+                onChange={setMonthlyContribution}
-+            />
-+        </div>
-+
-+        {/* Annual Yield */}
-+        <div className="space-y-2">
-+            <div className="flex items-center gap-2 mb-1">
-+                <svg className="w-5 h-5 text-[#1A365D]" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />
-+                </svg>
-+                <span className="text-sm font-semibold text-gray-600 font-inter">Annual Yield</span>
-+            </div>
-+            <RangeSlider
-+                label=""
-+                value={annualYield}
-+                min={0}
-+                max={15}
-+                step={0.1}
-+                suffix="%"
-+                onChange={setAnnualYield}
-+            />
-+        </div>
-+      </div>
-+
-+      <div className="pt-6 border-t border-gray-100 flex gap-3">
-+          <button 
-+            className="flex-1 py-2 px-4 bg-gray-100 text-gray-600 font-medium rounded-lg hover:bg-gray-200 transition-colors font-inter text-sm"
-+            onClick={() => {
-+                setInitialCapital(10000);
-+                setMonthlyContribution(500);
-+                setAnnualYield(7);
-+            }}
-+          >
-+              Reset
-+          </button>
-+          <button 
-+            className="flex-1 py-2 px-4 bg-[#1A365D] text-white font-medium rounded-lg hover:bg-[#152C4E] transition-colors font-inter text-sm shadow-md"
-+            onClick={() => alert("Settings Saved!")}
-+          >
-+              Save
-+          </button>
-+      </div>
-+    </div>
-+  );
-+};
-+
-+export default Sidebar;
-diff --git a/src/components/wealth/SummaryCards.tsx b/src/components/wealth/SummaryCards.tsx
-new file mode 100644
-index 0000000..b93ddb4
---- /dev/null
-+++ b/src/components/wealth/SummaryCards.tsx
-@@ -0,0 +1,100 @@
-+import React, { useMemo } from 'react';
-+import RollingNumber from './RollingNumber';
-+
-+interface SummaryCardsProps {
-+  initialCapital: number;
-+  monthlyContribution: number;
-+  years: number;
-+  currentProjectedValue: number;
-+}
-+
-+const SummaryCards: React.FC<SummaryCardsProps> = ({
-+  initialCapital,
-+  monthlyContribution,
-+  years,
-+  currentProjectedValue,
-+}) => {
-+  const totalInvested = useMemo(() => {
-+    return initialCapital + (monthlyContribution * 12 * years);
-+  }, [initialCapital, monthlyContribution, years]);
-+
-+  const totalInterest = useMemo(() => {
-+    return currentProjectedValue - totalInvested;
-+  }, [currentProjectedValue, totalInvested]);
-+
+ interface MainContentProps {
+@@ -22,11 +23,27 @@ const MainContent: React.FC<MainContentProps> = ({
+   projection,
+   currentProjectedValue,
+ }) => {
 +  const formatCurrency = (val: number) => {
 +    return new Intl.NumberFormat('en-US', {
 +      style: 'currency',
@@ -522,168 +170,252 @@ index 0000000..b93ddb4
 +    }).format(val);
 +  };
 +
-+  return (
-+    <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8 w-full font-sans">
-+      {/* Card 1: Total Invested */}
-+      <div className="bg-white p-6 rounded-xl border border-gray-100 shadow-sm hover:shadow-md transition-all">
-+        <div className="flex items-center gap-3 mb-2">
-+           <div className="p-2 bg-[#EBF4FF] rounded-lg">
-+               <svg className="w-5 h-5 text-[#1A365D]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-+                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z" />
-+               </svg>
-+           </div>
-+           <span className="text-sm font-semibold text-gray-400 uppercase tracking-wider font-inter">Total Invested</span>
-+        </div>
-+        <div className="text-3xl font-bold text-[#1A365D] font-serif tracking-tight">
-+             <RollingNumber value={totalInvested} format={formatCurrency} />
-+        </div>
-+        <div className="mt-2 text-xs font-medium text-gray-400 font-inter">
-+            Base capital + contributions
-+        </div>
-+      </div>
-+
-+      {/* Card 2: Total Interest */}
-+      <div className="bg-white p-6 rounded-xl border border-gray-100 shadow-sm hover:shadow-md transition-all">
-+        <div className="flex items-center gap-3 mb-2">
-+           <div className="p-2 bg-[#EBF4FF] rounded-lg">
-+               <svg className="w-5 h-5 text-[#1A365D]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-+                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />
-+               </svg>
-+           </div>
-+           <span className="text-sm font-semibold text-gray-400 uppercase tracking-wider font-inter">Interest Earned</span>
-+        </div>
-+        <div className="text-3xl font-bold text-[#1A365D] font-serif tracking-tight">
-+            <RollingNumber value={totalInterest} format={formatCurrency} />
-+        </div>
-+        <div className="mt-2 flex items-center gap-1 font-inter">
-+             <span className="text-xs font-bold text-green-500 bg-green-50 px-2 py-0.5 rounded-full border border-green-100">
-+                 +{((totalInterest / (totalInvested || 1)) * 100).toFixed(1)}%
-+             </span>
-+             <span className="text-xs text-gray-400 ml-1">growth</span>
-+        </div>
-+      </div>
-+
-+      {/* Card 3: Projected Wealth */}
-+      <div className="bg-[#1A365D] p-6 rounded-xl border border-[#1A365D] shadow-lg text-white hover:shadow-xl transition-all relative overflow-hidden group">
-+         <div className="absolute top-0 right-0 w-32 h-32 bg-white opacity-5 rounded-full -mr-10 -mt-10 pointer-events-none group-hover:scale-110 transition-transform duration-700"></div>
-+         
-+         <div className="flex items-center gap-3 mb-2 relative z-10">
-+           <div className="p-2 bg-white/10 rounded-lg backdrop-blur-sm">
-+               <svg className="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-+                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-+               </svg>
-+           </div>
-+           <span className="text-sm font-semibold text-gray-300 uppercase tracking-wider font-inter">Projected Wealth</span>
-+        </div>
-+        <div className="text-4xl font-bold text-white font-serif tracking-tight relative z-10">
-+            <RollingNumber value={currentProjectedValue} format={formatCurrency} />
-+        </div>
-+        <div className="mt-2 flex items-center gap-2 relative z-10 font-inter">
-+             <span className="text-xs font-bold text-[#1A365D] bg-white px-2 py-0.5 rounded-full shadow-sm">
-+                 On Track
-+             </span>
-+             <span className="text-xs text-gray-300">to meet goal</span>
-+        </div>
-+      </div>
-+    </div>
-+  );
-+};
-+
-+export default SummaryCards;
-diff --git a/src/components/wealth/TopNav.tsx b/src/components/wealth/TopNav.tsx
-new file mode 100644
-index 0000000..4c7e4ed
---- /dev/null
-+++ b/src/components/wealth/TopNav.tsx
-@@ -0,0 +1,21 @@
-+import React from 'react';
-+
-+const TopNav: React.FC = () => {
-+  return (
-+    <div className="w-full bg-white border-b border-gray-100 flex items-center justify-between px-8 py-4 sticky top-0 z-20 shadow-sm font-sans">
-+        <div className="flex items-center gap-2">
-+            <h1 className="text-2xl font-bold text-[#1A365D] font-serif tracking-tight">WealthForecaster</h1>
-+        </div>
-+        <div className="flex items-center gap-6">
-+            <a href="#" className="text-sm font-medium text-[#1A365D] border-b-2 border-[#1A365D] pb-1 font-inter">Dashboard</a>
-+            <a href="#" className="text-sm font-medium text-gray-400 hover:text-[#1A365D] transition-colors pb-1 font-inter">Planning</a>
-+            <a href="#" className="text-sm font-medium text-gray-400 hover:text-[#1A365D] transition-colors pb-1 font-inter">Settings</a>
-+            <div className="w-8 h-8 bg-[#EBF4FF] rounded-full flex items-center justify-center text-[#1A365D] font-bold text-xs ml-4">
-+                WF
+   return (
+     <div className="flex-1 ml-80 bg-gray-50 min-h-screen font-sans">
+         <TopNav />
+         
+-        <div className="p-8 max-w-7xl mx-auto">
++        <div className="p-12 max-w-6xl mx-auto">
++            {/* Hero Section */}
++            <div className="mb-12">
++                <span className="text-lg font-semibold text-gray-500 font-inter mb-2 block">Projected Wealth</span>
++                <div className="text-7xl font-bold text-[#1A365D] font-serif tracking-tight">
++                    <RollingNumber value={currentProjectedValue} format={formatCurrency} />
++                </div>
 +            </div>
-+        </div>
-+    </div>
-+  );
-+};
 +
-+export default TopNav;
-diff --git a/src/components/wealth/WealthForecaster.tsx b/src/components/wealth/WealthForecaster.tsx
-index 56d93cd..f0356ba 100644
---- a/src/components/wealth/WealthForecaster.tsx
-+++ b/src/components/wealth/WealthForecaster.tsx
-@@ -1,6 +1,6 @@
- import React from 'react';
--import InputPanel from './InputPanel';
--import VisualizationStage from './VisualizationStage';
-+import Sidebar from './Sidebar';
-+import MainContent from './MainContent';
- import { useWealthProjection } from '../../hooks/useWealthProjection';
+             <SummaryCards 
+                 initialCapital={initialCapital}
+                 monthlyContribution={monthlyContribution}
+@@ -34,25 +51,23 @@ const MainContent: React.FC<MainContentProps> = ({
+                 currentProjectedValue={currentProjectedValue}
+             />
  
- const WealthForecaster: React.FC = () => {
-@@ -14,38 +14,24 @@ const WealthForecaster: React.FC = () => {
-   } = useWealthProjection();
+-            <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-8">
+-                <div className="mb-6 flex justify-between items-end">
+-                    <div>
+-                        <h3 className="text-lg font-bold text-[#1A365D] font-serif">Wealth Growth Projection</h3>
+-                        <p className="text-sm text-gray-400 font-inter">Visualize your potential returns over time.</p>
+-                    </div>
+-                     <div className="text-right">
+-                        <span className="text-sm font-semibold text-gray-400 font-inter uppercase tracking-wider">Timeline</span>
+-                        <div className="text-2xl font-bold text-[#1A365D] font-serif">{years.toFixed(1)} <span className="text-sm text-gray-400 font-medium">Years</span></div>
+-                    </div>
++            <div className="mb-6 flex justify-between items-end">
++                <div>
++                    <h3 className="text-lg font-bold text-[#1A365D] font-inter">Growth Projection</h3>
++                    <p className="text-sm text-gray-400 font-inter">Visualize returns over time</p>
+                 </div>
+-
+-                <div className="mb-8">
+-                    <LineGraph data={projection} years={years} />
++                 <div className="text-right">
++                    <span className="text-sm font-semibold text-gray-400 font-inter uppercase tracking-wider">Timeline</span>
++                    <div className="text-2xl font-bold text-[#1A365D] font-serif">{years.toFixed(1)} <span className="text-sm text-gray-400 font-medium">Years</span></div>
+                 </div>
++            </div>
+ 
+-                <div className="px-4">
+-                    <TimelineScrubber years={years} onChange={setYears} maxYears={50} />
+-                </div>
++            <div className="mb-8">
++                <LineGraph data={projection} years={years} />
++            </div>
++
++            <div className="">
++                <TimelineScrubber years={years} onChange={setYears} maxYears={50} />
+             </div>
+         </div>
+     </div>
+diff --git a/src/components/wealth/Sidebar.tsx b/src/components/wealth/Sidebar.tsx
+index d628a6f..3ae6325 100644
+--- a/src/components/wealth/Sidebar.tsx
++++ b/src/components/wealth/Sidebar.tsx
+@@ -19,15 +19,15 @@ const Sidebar: React.FC<SidebarProps> = ({
+   setAnnualYield,
+ }) => {
+   return (
+-    <div className="flex flex-col h-full bg-white border-r border-gray-100 p-6 shadow-sm w-80 fixed left-0 top-0 z-30 font-sans">
++    <div className="flex flex-col h-full bg-[#F8F9FA] border-r border-gray-100 p-6 shadow-sm w-80 fixed left-0 top-0 z-30 font-sans">
+       <div className="mb-8 mt-4">
+-        <h2 className="text-xl font-bold text-[#1A365D] font-serif tracking-tight">Parameters</h2>
++        <h2 className="text-xl font-bold text-[#1A365D] font-inter tracking-tight">Parameters</h2>
+         <p className="text-xs text-gray-400 mt-1 font-inter">Adjust to simulate growth</p>
+       </div>
+       
+       <div className="space-y-8 flex-grow overflow-y-auto">
+         {/* Initial Capital */}
+-        <div className="space-y-2">
++        <div className="bg-white p-4 rounded-lg shadow-sm border border-gray-100 space-y-2">
+             <div className="flex items-center gap-2 mb-1">
+                 <svg className="w-5 h-5 text-[#1A365D]" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+@@ -46,7 +46,7 @@ const Sidebar: React.FC<SidebarProps> = ({
+         </div>
+ 
+         {/* Monthly Contribution */}
+-        <div className="space-y-2">
++        <div className="bg-white p-4 rounded-lg shadow-sm border border-gray-100 space-y-2">
+             <div className="flex items-center gap-2 mb-1">
+                 <svg className="w-5 h-5 text-[#1A365D]" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
+@@ -65,7 +65,7 @@ const Sidebar: React.FC<SidebarProps> = ({
+         </div>
+ 
+         {/* Annual Yield */}
+-        <div className="space-y-2">
++        <div className="bg-white p-4 rounded-lg shadow-sm border border-gray-100 space-y-2">
+             <div className="flex items-center gap-2 mb-1">
+                 <svg className="w-5 h-5 text-[#1A365D]" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />
+diff --git a/src/components/wealth/SummaryCards.tsx b/src/components/wealth/SummaryCards.tsx
+index b93ddb4..9a8c7bb 100644
+--- a/src/components/wealth/SummaryCards.tsx
++++ b/src/components/wealth/SummaryCards.tsx
+@@ -31,68 +31,35 @@ const SummaryCards: React.FC<SummaryCardsProps> = ({
+   };
  
    return (
--    <div className="min-h-screen bg-gray-50 flex flex-col items-center justify-center p-4 lg:p-12 font-sans">
--      <div className="w-full max-w-7xl grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12">
--        {/* Header / Title */}
--        <div className="col-span-1 lg:col-span-12 mb-4 text-center lg:text-left">
--          <h1 className="text-4xl lg:text-5xl font-bold text-[#1A365D] font-serif tracking-tight mb-2">WealthForecaster</h1>
--          <p className="text-gray-500 font-inter text-lg max-w-2xl">
--            Interactive financial planning dashboard. Adjust your parameters to visualize future growth.
--          </p>
--        </div>
+-    <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8 w-full font-sans">
+-      {/* Card 1: Total Invested */}
+-      <div className="bg-white p-6 rounded-xl border border-gray-100 shadow-sm hover:shadow-md transition-all">
+-        <div className="flex items-center gap-3 mb-2">
+-           <div className="p-2 bg-[#EBF4FF] rounded-lg">
+-               <svg className="w-5 h-5 text-[#1A365D]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+-                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z" />
+-               </svg>
+-           </div>
+-           <span className="text-sm font-semibold text-gray-400 uppercase tracking-wider font-inter">Total Invested</span>
++    <div className="flex gap-12 mb-8 w-full font-sans border-b border-gray-200 pb-8">
++      {/* Total Invested */}
++      <div>
++        <div className="flex items-center gap-2 mb-1">
++           <span className="text-xs font-semibold text-gray-400 uppercase tracking-wider font-inter">Total Invested</span>
+         </div>
+-        <div className="text-3xl font-bold text-[#1A365D] font-serif tracking-tight">
++        <div className="text-2xl font-bold text-[#1A365D] font-serif tracking-tight">
+              <RollingNumber value={totalInvested} format={formatCurrency} />
+         </div>
+-        <div className="mt-2 text-xs font-medium text-gray-400 font-inter">
++        <div className="mt-1 text-xs font-medium text-gray-400 font-inter">
+             Base capital + contributions
+         </div>
+       </div>
+ 
+-      {/* Card 2: Total Interest */}
+-      <div className="bg-white p-6 rounded-xl border border-gray-100 shadow-sm hover:shadow-md transition-all">
+-        <div className="flex items-center gap-3 mb-2">
+-           <div className="p-2 bg-[#EBF4FF] rounded-lg">
+-               <svg className="w-5 h-5 text-[#1A365D]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+-                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />
+-               </svg>
+-           </div>
+-           <span className="text-sm font-semibold text-gray-400 uppercase tracking-wider font-inter">Interest Earned</span>
++      {/* Total Interest */}
++      <div>
++        <div className="flex items-center gap-2 mb-1">
++           <span className="text-xs font-semibold text-gray-400 uppercase tracking-wider font-inter">Interest Earned</span>
+         </div>
+-        <div className="text-3xl font-bold text-[#1A365D] font-serif tracking-tight">
++        <div className="text-2xl font-bold text-[#1A365D] font-serif tracking-tight">
+             <RollingNumber value={totalInterest} format={formatCurrency} />
+         </div>
+-        <div className="mt-2 flex items-center gap-1 font-inter">
+-             <span className="text-xs font-bold text-green-500 bg-green-50 px-2 py-0.5 rounded-full border border-green-100">
++        <div className="mt-1 flex items-center gap-1 font-inter">
++             <span className="text-xs font-bold text-green-600">
+                  +{((totalInterest / (totalInvested || 1)) * 100).toFixed(1)}%
+              </span>
+              <span className="text-xs text-gray-400 ml-1">growth</span>
+         </div>
+       </div>
 -
--        {/* Input Panel (Left) */}
--        <div className="col-span-1 lg:col-span-4 h-full">
--          <InputPanel
--            initialCapital={initialCapital}
--            setInitialCapital={setInitialCapital}
--            monthlyContribution={monthlyContribution}
--            setMonthlyContribution={setMonthlyContribution}
--            annualYield={annualYield}
--            setAnnualYield={setAnnualYield}
--          />
+-      {/* Card 3: Projected Wealth */}
+-      <div className="bg-[#1A365D] p-6 rounded-xl border border-[#1A365D] shadow-lg text-white hover:shadow-xl transition-all relative overflow-hidden group">
+-         <div className="absolute top-0 right-0 w-32 h-32 bg-white opacity-5 rounded-full -mr-10 -mt-10 pointer-events-none group-hover:scale-110 transition-transform duration-700"></div>
+-         
+-         <div className="flex items-center gap-3 mb-2 relative z-10">
+-           <div className="p-2 bg-white/10 rounded-lg backdrop-blur-sm">
+-               <svg className="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+-                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+-               </svg>
+-           </div>
+-           <span className="text-sm font-semibold text-gray-300 uppercase tracking-wider font-inter">Projected Wealth</span>
 -        </div>
--
--        {/* Visualization Stage (Right/Main) */}
--        <div className="col-span-1 lg:col-span-8 h-full min-h-[600px]">
--          <VisualizationStage
--            data={projection}
--            years={years}
--            currentValue={currentProjectedValue}
--            setYears={setYears}
--          />
+-        <div className="text-4xl font-bold text-white font-serif tracking-tight relative z-10">
+-            <RollingNumber value={currentProjectedValue} format={formatCurrency} />
+-        </div>
+-        <div className="mt-2 flex items-center gap-2 relative z-10 font-inter">
+-             <span className="text-xs font-bold text-[#1A365D] bg-white px-2 py-0.5 rounded-full shadow-sm">
+-                 On Track
+-             </span>
+-             <span className="text-xs text-gray-300">to meet goal</span>
 -        </div>
 -      </div>
-+    <div className="flex bg-gray-50 min-h-screen">
-+      <Sidebar
-+        initialCapital={initialCapital}
-+        setInitialCapital={setInitialCapital}
-+        monthlyContribution={monthlyContribution}
-+        setMonthlyContribution={setMonthlyContribution}
-+        annualYield={annualYield}
-+        setAnnualYield={setAnnualYield}
-+      />
-+      
-+      <MainContent
-+        initialCapital={initialCapital}
-+        monthlyContribution={monthlyContribution}
-+        years={years}
-+        setYears={setYears}
-+        projection={projection}
-+        currentProjectedValue={currentProjectedValue}
-+      />
      </div>
    );
  };
+diff --git a/src/components/wealth/TopNav.tsx b/src/components/wealth/TopNav.tsx
+index 4c7e4ed..9524ada 100644
+--- a/src/components/wealth/TopNav.tsx
++++ b/src/components/wealth/TopNav.tsx
+@@ -2,14 +2,11 @@ import React from 'react';
+ 
+ const TopNav: React.FC = () => {
+   return (
+-    <div className="w-full bg-white border-b border-gray-100 flex items-center justify-between px-8 py-4 sticky top-0 z-20 shadow-sm font-sans">
++    <div className="w-full bg-white border-b border-gray-100 flex items-center justify-between px-8 py-4 sticky top-0 z-20 font-sans">
+         <div className="flex items-center gap-2">
+-            <h1 className="text-2xl font-bold text-[#1A365D] font-serif tracking-tight">WealthForecaster</h1>
++            <h1 className="text-2xl font-bold text-[#1A365D] font-inter tracking-tight">WealthForecaster</h1>
+         </div>
+         <div className="flex items-center gap-6">
+-            <a href="#" className="text-sm font-medium text-[#1A365D] border-b-2 border-[#1A365D] pb-1 font-inter">Dashboard</a>
+-            <a href="#" className="text-sm font-medium text-gray-400 hover:text-[#1A365D] transition-colors pb-1 font-inter">Planning</a>
+-            <a href="#" className="text-sm font-medium text-gray-400 hover:text-[#1A365D] transition-colors pb-1 font-inter">Settings</a>
+             <div className="w-8 h-8 bg-[#EBF4FF] rounded-full flex items-center justify-center text-[#1A365D] font-bold text-xs ml-4">
+                 WF
+             </div>
+diff --git a/tailwind.config.js b/tailwind.config.js
+index 6b39065..f1214cf 100644
+--- a/tailwind.config.js
++++ b/tailwind.config.js
+@@ -31,6 +31,8 @@ export default {
+         sans: ['"DM Sans"', 'sans-serif'],
+         display: ['"DM Sans"', 'sans-serif'], // Mapping display to DM Sans as per prompt
+         numeric: ['"Outfit"', 'sans-serif'],
++        inter: ['"Inter"', 'sans-serif'],
++        serif: ['"Playfair Display"', 'serif'],
+       },
+       backdropBlur: {
+         xl: '24px',
+diff --git a/verification/verify_wealth.py b/verification/verify_wealth.py
+new file mode 100644
+index 0000000..782f2a5
+--- /dev/null
++++ b/verification/verify_wealth.py
+@@ -0,0 +1,24 @@
++from playwright.sync_api import sync_playwright
++import time
++
++def run():
++    with sync_playwright() as p:
++        browser = p.chromium.launch(headless=True)
++        page = browser.new_page()
++        
++        # Navigate to the app
++        page.goto("http://localhost:5173/")
++        
++        # Wait for the app to load and the hero element to be visible
++        page.wait_for_selector(".text-7xl", timeout=10000)
++        
++        # Wait a bit for animations (RollingNumber) to finish
++        time.sleep(2)
++        
++        # Take a screenshot
++        page.screenshot(path="verification/wealth_forecaster.png", full_page=True)
++        
++        browser.close()
++
++if __name__ == "__main__":
++    run()

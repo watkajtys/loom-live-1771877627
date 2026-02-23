@@ -37,8 +37,17 @@ test('WealthForecaster Verification', async ({ page }) => {
   // Years: 10
   // Result should be approximately $106,639
   
-  // Check for the value in the Projected Wealth card
-  await expect(page.locator('text=$106,639')).toBeVisible({ timeout: 5000 });
+  // Check for the value in the Projected Wealth Hero section
+  const projectedWealth = page.locator('text=$106,639');
+  await expect(projectedWealth).toBeVisible({ timeout: 5000 });
+  
+  // Verify typography classes on the Projected Wealth element (or parent)
+  // It should be inside a container with font-serif
+  // We can find the element and check its class attribute contains 'font-serif'
+  // Since we don't have a stable ID, we'll locate by text and check class
+  const wealthElement = page.locator('div', { hasText: '$106,639' }).last(); 
+  // Note: RollingNumber renders a span, wrapped in a div in MainContent
+  await expect(wealthElement).toHaveClass(/font-serif/);
   
   // Check Total Invested
   // 10000 + 500 * 12 * 10 = 10000 + 60000 = 70000

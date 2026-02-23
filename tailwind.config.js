@@ -31,6 +31,8 @@ export default {
         sans: ['"DM Sans"', 'sans-serif'],
         display: ['"DM Sans"', 'sans-serif'], // Mapping display to DM Sans as per prompt
         numeric: ['"Outfit"', 'sans-serif'],
+        inter: ['"Inter"', 'sans-serif'],
+        serif: ['"Playfair Display"', 'serif'],
       },
       backdropBlur: {
         xl: '24px',
